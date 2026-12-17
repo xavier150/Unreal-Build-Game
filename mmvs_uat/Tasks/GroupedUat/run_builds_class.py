@@ -49,6 +49,17 @@ class GroupedBuildTask(GroupedBuildTaskBase):
         sub_tasks.extend(self.zip_builder_list)
         return sub_tasks
 
+    def reset_for_retry(self) -> None:
+        super().reset_for_retry()
+        for task in self.get_sub_tasks():
+            if not task.success:
+                task.reset_for_retry()
+            else:
+                task.cancel_requested = False
+                if isinstance(task, SequentialBuild):
+                    for sub_task in task.get_sub_tasks():
+                        sub_task.cancel_requested = False
+
     def get_zip_builder_task_text(self, zip_builder: RawZipBuilder, colored: bool = False) -> str:
         task_status = zip_builder.get_current_progress_text(colored=colored)
         zip_name = zip_builder.zip_destination_file.name
@@ -95,7 +106,7 @@ class GroupedBuildTask(GroupedBuildTaskBase):
     def get_project_version(self) -> str:
         return project_version_utils.get_project_version()
 
-    def run_all_builds(self):
+    def run_all_builds(self, build_only: bool = False):
         if self.cancel_requested:
             now = time.time()
             self.start_time = now
@@ -119,6 +130,8 @@ class GroupedBuildTask(GroupedBuildTaskBase):
                 for sequential_build in self.sequential_builds:
                     if self.cancel_requested:
                         break
+                    if sequential_build.success:
+                        continue
                     build_platform = sequential_build.uat_builder.get_build_platform()
                     build_mode = sequential_build.uat_builder.get_build_mode()
                     with self.log_step(
@@ -138,8 +151,10 @@ class GroupedBuildTask(GroupedBuildTaskBase):
                         print(f"Unreal Engine lock released")
 
             # ZIP is done in parallel, no lock necessary
-            if len(self.zip_builder_list) > 0:
+            if not build_only and len(self.zip_builder_list) > 0:
                 for zip_builder in self.zip_builder_list:
+                    if zip_builder.success:
+                        continue
                     with zip_builder.log_step(f"ZIP {zip_builder.zip_destination_file}"):
                         zip_success = zip_builder.create_build_zip()
                         zip_builder.write_pipeline_log(
@@ -151,7 +166,7 @@ class GroupedBuildTask(GroupedBuildTaskBase):
                         return
 
             if self.print_logs:
-                print("All builds completed successfully.")
+                print("Build tasks completed successfully." if build_only else "All builds completed successfully.")
 
         finally:
             if semaphore_acquired and unreal_build_semaphore is not None:

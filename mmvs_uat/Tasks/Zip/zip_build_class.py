@@ -40,6 +40,11 @@ class RawZipBuilder(BuildTaskBase):
     def send_stop_request(self) -> None:
         self.cancel_requested = True
 
+    def reset_for_retry(self) -> None:
+        super().reset_for_retry()
+        self.total_files = 0
+        self.files_processed = 0
+
     def current_progress_factor(self) -> float:
         """Returns the current progress of the zip build."""
         if self.start_time < 0.0:

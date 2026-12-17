@@ -52,6 +52,12 @@ class BuildTaskBase:
     def send_stop_request(self) -> None:
         self.cancel_requested = True
 
+    def reset_for_retry(self) -> None:
+        self.start_time = -1.0
+        self.end_time = -1.0
+        self.cancel_requested = False
+        self.success = False
+
     def get_build_finished(self) -> bool:
         """Check if the task has finished (either success or failure)."""
         return self.start_time >= 0.0 and self.end_time >= 0.0

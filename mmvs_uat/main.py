@@ -106,11 +106,12 @@ def create_pipeline_journal() -> BuildTaskBase:
 def do_build(
     build_config: RawBuildConfigStruct,
     journal: Optional[BuildTaskBase] = None,
+    retry_builders: Optional[List[GroupedBuildTask]] = None,
 ) -> List[GroupedBuildTask]:
     if journal is None:
         journal = create_pipeline_journal()
     with journal.log_step("TOTAL BUILD (excludes game runtime)"):
-        builders = _do_build(build_config, journal)
+        builders = _do_build(build_config, journal, retry_builders)
         successful = bool(builders) and all(build.success for build in builders)
         journal.write_pipeline_log(f"BUILD RESULT: success={successful}")
         return builders
@@ -118,6 +119,7 @@ def do_build(
 
 def _do_build(
     build_config: RawBuildConfigStruct, journal: BuildTaskBase,
+    retry_builders: Optional[List[GroupedBuildTask]] = None,
 ) -> List[GroupedBuildTask]:
 
     timer = bpl.utils.CounterTimer()
@@ -135,6 +137,51 @@ def _do_build(
         raise ValueError("Invalid build control method")
     
     print_logs = not use_progress_ui # Avoid logs when use progress UI
+
+    if retry_builders is not None:
+        retry_builds = [
+            build for builder in retry_builders for build in builder.sequential_builds
+            if not build.success
+        ]
+        build_paths = {}
+        for builder in retry_builders:
+            for build in builder.sequential_builds:
+                uat = build.uat_builder
+                folder = uat.get_build_platform().get_default_platforms_folder(uat.server)
+                for suffix in ("", config.debug_folder_suffix, config.mod_folder_suffix):
+                    build_paths[uat.archive_directory / (folder + suffix)] = build
+
+        for builder in retry_builders:
+            if not builder.success:
+                builder.reset_for_retry()
+            for zip_builder in builder.zip_builder_list:
+                if any(build_paths.get(path) in retry_builds for _, path, _ in zip_builder.folder_paths_to_include):
+                    zip_builder.reset_for_retry()
+                    builder.success = False
+
+        build_groups = [
+            builder for builder in retry_builders
+            if any(not build.success for build in builder.sequential_builds)
+        ]
+        _run_builders(build_groups, use_parallel_builds, use_progress_ui, build_only=True)
+
+        zip_groups = []
+        for builder in retry_builders:
+            if builder.success or any(not build.success for build in builder.sequential_builds):
+                continue
+            blocked = any(
+                path in build_paths and not build_paths[path].success
+                for zip_builder in builder.zip_builder_list if not zip_builder.success
+                for _, path, _ in zip_builder.folder_paths_to_include
+            )
+            if blocked:
+                print(f"ZIP tasks for {builder.current_build_title()} are waiting for failed builds.")
+                continue
+            BuildTaskBase.reset_for_retry(builder)
+            zip_groups.append(builder)
+        _run_builders(zip_groups, use_parallel_builds, use_progress_ui)
+        print("All tasks completed in", timer.get_str_time())
+        return retry_builders
 
 
     '''
@@ -247,6 +294,20 @@ def _do_build(
             grouped_uat_builder.set_pipeline_log_path(journal.pipeline_log_path)
         builder_list.append(grouped_uat_builder)
 
+    _run_builders(builder_list, use_parallel_builds, use_progress_ui)
+    print("All tasks completed in", timer.get_str_time() )
+    return builder_list
+
+
+def _run_builders(
+    builder_list: List[GroupedBuildTask],
+    use_parallel_builds: bool,
+    use_progress_ui: bool,
+    build_only: bool = False,
+) -> None:
+    if not builder_list:
+        return
+
     # Run all builds
     progress_thread: Optional[threading.Thread] = None
     if use_progress_ui:
@@ -257,8 +318,9 @@ def _do_build(
         with ThreadPoolExecutor(max_workers=len(builder_list)) as executor:
             futures: List[Any] = []
             for build in builder_list:
-                future = executor.submit(build.run_all_builds)
-                futures.append(future)
+                if not build.success:
+                    future = executor.submit(build.run_all_builds, build_only)
+                    futures.append(future)
             
             # Attendre que tous les builds se terminent
             for future in futures:
@@ -270,13 +332,11 @@ def _do_build(
     else:
         print(f"Starting {len(builder_list)} builds in series...")
         for build in builder_list:
-            build.run_all_builds()
+            if not build.success:
+                build.run_all_builds(build_only)
         if use_progress_ui and progress_thread:
             progress_thread.join()
     
-    print("All tasks completed in", timer.get_str_time() )
-    return builder_list
-
 def run_build_launch(build_config: RawBuildConfigStruct):
     if build_config.launch:
         build_output_directory = config.output_directory_path / build_config.launch.build_mode.get_output_folder_name()
@@ -292,6 +352,17 @@ def run_build_launch(build_config: RawBuildConfigStruct):
 
 def run_brut_force_project_rebuild():
     brut_force_project_rebuild.start_user_ui()
+
+def get_restart_choice() -> int:
+    while True:
+        print("\n(1) Restart All")
+        print("(2) Restart Failed Tasks")
+        print("--------------")
+        print("(0) Exit")
+        choice = input("Choose an option: ").strip()
+        if choice in ("0", "1", "2"):
+            return int(choice)
+        print("Invalid choice. Please enter 0, 1 or 2.")
 
 # Main function
 def main():
@@ -318,9 +389,22 @@ def main():
     
     journal = create_pipeline_journal()
     builder_list = do_build(build_config, journal)
-    if build_config.launch and builder_list:
-        with journal.log_step("LAUNCH AND GAME SESSION (includes game runtime)"):
-            run_build_launch(build_config)
+    while True:
+        if build_config.launch and builder_list:
+            with journal.log_step("LAUNCH AND GAME SESSION (includes game runtime)"):
+                run_build_launch(build_config)
+
+        while True:
+            choice = get_restart_choice()
+            if choice != 2 or not builder_list or any(not builder.success for builder in builder_list):
+                break
+            print("No failed tasks to restart.")
+        if choice == 0:
+            break
+        if choice == 1 or not builder_list:
+            builder_list = do_build(build_config, journal)
+        else:
+            builder_list = do_build(build_config, journal, retry_builders=builder_list)
 
     # @TODO: Add an user input to ask if the user want to run the brut force project rebuild
     # run_brut_force_project_rebuild()
