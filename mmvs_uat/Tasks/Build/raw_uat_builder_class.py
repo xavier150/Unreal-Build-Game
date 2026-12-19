@@ -185,9 +185,9 @@ class RawUATBuilder(BuildTaskBase):
         command_list.append(f'-project="{self.project_path}"')
         command_list.append(f'-targetplatform={self.target_platform}')
         if self.package:
-            command_list.append('-noP4 -nocompileeditor -cook -build -stage -pak -prereqs -package')
+            command_list.append('-noP4 -cook -build -stage -pak -prereqs -package')
         else:
-            command_list.append('-noP4 -nocompileeditor -cook -build -stage -pak -prereqs')
+            command_list.append('-noP4 -cook -build -stage -pak -prereqs')
             
         if self.should_archive:
             command_list.append(f'-archive -archivedirectory={self.archive_directory}')

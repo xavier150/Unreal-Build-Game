@@ -59,7 +59,6 @@ def cook_iterative() -> None:
         f"-project={PROJECT_FILE}",
         f"-targetplatform={target_platforms}",
         "-noP4",
-        "-nocompileeditor",
         "-cook",
         "-iterativecooking",
         "-skipbuild",
