@@ -10,6 +10,8 @@ After the builds finish, choose **Restart All**, **Restart Failed Tasks**, or **
 
 The build commands pass `-ScriptsForProject="<project path>"` before `BuildCookRun`. AutomationTool needs this argument to associate the build with the project and discover its project-specific packaging extensions.
 
+When the project has a `Plugins` directory, the commands also pass `-ScriptDir="<project directory>\Plugins"` before `BuildCookRun` to discover plugin automation projects. This can include scripts from disabled plugins; plugins outside the project's `Plugins` directory are not included by this option.
+
 The commands intentionally omit `-nocompileeditor`. This allows UAT to compile editor targets when needed; skipping that compilation can leave outdated editor DLLs in place and cause problems for assets that depend on the editor build.
 
 ![MMVS UAT build configuration menu](https://github.com/xavier150/Unreal-Build-Game/wiki/images/mmvs-uat-menu.png)

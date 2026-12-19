@@ -181,6 +181,9 @@ class RawUATBuilder(BuildTaskBase):
         command_list: List[str] = []
 
         command_list.append(f'-ScriptsForProject="{self.project_path}"')
+        plugins_dir = Path(self.project_path).parent / "Plugins"
+        if plugins_dir.is_dir():
+            command_list.append(f'-ScriptDir="{plugins_dir}"')
         command_list.append('BuildCookRun -WaitMutex -FromMSBuild')
         command_list.append(f'-project="{self.project_path}"')
         command_list.append(f'-targetplatform={self.target_platform}')
