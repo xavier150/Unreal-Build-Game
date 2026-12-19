@@ -2,11 +2,15 @@
 
 An automated build tool for Unreal Engine projects. It lets you configure and run client and server builds for different platforms and build modes, then organizes the output and creates ZIP packages.
 
-Build commands pass the project to `-ScriptsForProject` before `BuildCookRun` so AutomationTool can discover project packaging extensions.
-
 After the builds finish, choose **Restart All**, **Restart Failed Tasks**, or **Exit**. Restarting all builds applies the configured output cleanup again. Restarting failed tasks preserves successful outputs, retries failed client/server builds as complete UAT and post-build units, and runs any remaining ZIP tasks.
 
 > **Note:** The build settings and project paths are currently hardcoded and configured for development of the [MMVS video game](https://github.com/xavier150/MMVS). A command-line interface using a JSON configuration file is planned for a future update.
+
+## UAT Commands
+
+The build commands pass `-ScriptsForProject="<project path>"` before `BuildCookRun`. AutomationTool needs this argument to associate the build with the project and discover its project-specific packaging extensions.
+
+The commands intentionally omit `-nocompileeditor`. This allows UAT to compile editor targets when needed; skipping that compilation can leave outdated editor DLLs in place and cause problems for assets that depend on the editor build.
 
 ![MMVS UAT build configuration menu](https://github.com/xavier150/Unreal-Build-Game/wiki/images/mmvs-uat-menu.png)
 
