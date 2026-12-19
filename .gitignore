@@ -14,7 +14,7 @@ env/
 ENV/
 
 # Packaging and build outputs
-build/
+/build/
 dist/
 *.egg-info/
 .eggs/
