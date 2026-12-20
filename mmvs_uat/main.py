@@ -288,7 +288,7 @@ def _do_build(
                     # Add mod files to the zip in their own top-level folder
                     if zip_build_config.mod_files_extra:
                         mod_data_path = zip_output_directory / (platform_folder_name + config.mod_folder_suffix)
-                        new_zip_builder.folder_paths_to_include.append((platform_folder_name + config.mod_folder_suffix, mod_data_path, zip_build_config.mod_name_filters))
+                        new_zip_builder.folder_paths_to_include.append((platform_folder_name + config.mod_folder_suffix, mod_data_path, None))
 
         if journal.pipeline_log_path is not None:
             grouped_uat_builder.set_pipeline_log_path(journal.pipeline_log_path)

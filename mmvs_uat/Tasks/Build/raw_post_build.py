@@ -56,7 +56,10 @@ class RawPostBuildAction(BuildTaskBase):
             
             # Apply mod files actions.
             if self.mod_files == PostBuildFileAction.MOVE_OUTSIDE:
-                build_actions.move_mods_files_outside(build_path, suffix=config.mod_folder_suffix, print_logs=self.print_logs)
+                build_actions.move_mods_files_outside(
+                    build_path, suffix=config.mod_folder_suffix, print_logs=self.print_logs,
+                    excluded_mods=config.excluded_mods,
+                )
             elif self.mod_files == PostBuildFileAction.COPY_OUTSIDE:
                 build_actions.copy_mods_files_outside(build_path, suffix=config.mod_folder_suffix, print_logs=self.print_logs)
             elif self.mod_files == PostBuildFileAction.REMOVE:

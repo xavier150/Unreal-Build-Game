@@ -4,6 +4,8 @@ An automated build tool for Unreal Engine projects. It lets you configure and ru
 
 After the builds finish, choose **Restart All**, **Restart Failed Tasks**, or **Exit**. Restarting all builds applies the configured output cleanup again. Restarting failed tasks preserves successful outputs, retries failed client/server builds as complete UAT and post-build units, and runs any remaining ZIP tasks.
 
+When a post-build mod action is configured, it operates on all files under `Paks\Mods`, regardless of their names or extensions. Copied or moved files retain their paths under the corresponding `_MODS` build folder. Mod folder names listed in `excluded_mods` in `mmvs_uat/config.py` remain in the build when mods are moved; this list does not affect copy or remove actions. Debug-file actions leave mod files untouched, and mod ZIPs include all extracted files.
+
 > **Note:** The build settings and project paths are currently hardcoded and configured for development of the [MMVS video game](https://github.com/xavier150/MMVS). A command-line interface using a JSON configuration file is planned for a future update.
 
 ## UAT Commands

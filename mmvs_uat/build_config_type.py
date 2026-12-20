@@ -133,7 +133,6 @@ class ZipBuildConfiguration():
         self.extras_only: bool = extras_only # If True, only debug and/or mod files are zipped, not the main build folder
         self.debug_files_extra: bool = False # Only used when extras_only is True
         self.mod_files_extra: bool = False # Only used when extras_only is True
-        self.mod_name_filters: Optional[List[str]] = None # Only used when mod_files_extra is True, e.g. ["pakchunk101", "pakchunk102"]
 
 class ZipConfiguration():
     def __init__(
@@ -162,12 +161,10 @@ class ZipConfiguration():
         self.build_configurations.append(new_build_config)
         return new_build_config
 
-    def add_mod_files_to_zip(self, platform: BuildPlatformEnum, build_target: BuildTargetEnum, mod_names: Optional[List[str]] = None) -> ZipBuildConfiguration:
-        """Adds only the mod files of a build to the zip, without the main build folder.
-        If mod_names is provided (e.g. ["pakchunk101", "pakchunk102"]), only mod files whose name starts with one of these are included."""
+    def add_mod_files_to_zip(self, platform: BuildPlatformEnum, build_target: BuildTargetEnum) -> ZipBuildConfiguration:
+        """Adds all mod files of a build to the zip, without the main build folder."""
         new_build_config = ZipBuildConfiguration(platform, build_target, extras_only=True)
         new_build_config.mod_files_extra = True
-        new_build_config.mod_name_filters = mod_names
         self.build_configurations.append(new_build_config)
         return new_build_config
     

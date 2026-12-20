@@ -1,6 +1,7 @@
 import shutil
 import zipfile
 from pathlib import Path
+from typing import Collection, Optional
 from . import bpl
 
 ############## Manifest files actions ##############
@@ -58,6 +59,10 @@ def remove_manifest_files(path: Path, suffix: str = "_MANIFEST", print_logs: boo
     
 ############### Debug files actions ##############
 
+def _is_mod_file(file_path: Path, build_path: Path) -> bool:
+    parts = tuple(part.casefold() for part in file_path.relative_to(build_path).parent.parts)
+    return any(first == "paks" and second == "mods" for first, second in zip(parts, parts[1:]))
+
 def move_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: bool = True) -> None:
     """
     This function moves debug files (.pdb, .debug and .sym) outside the build folder
@@ -68,7 +73,7 @@ def move_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: boo
     destination_folder: Path = path.with_name(path.name + suffix)
     for pattern in file_search_patterns:
         for file_path in path.rglob(pattern):
-            if file_path.is_file():
+            if file_path.is_file() and not _is_mod_file(file_path, path):
                 relative_path = file_path.relative_to(path)
                 new_file_path = destination_folder / relative_path
                 new_file_dir = new_file_path.parent
@@ -90,7 +95,7 @@ def copy_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: boo
     destination_folder: Path = path.with_name(path.name + suffix)
     for pattern in file_search_patterns:
         for file_path in path.rglob(pattern):
-            if file_path.is_file():
+            if file_path.is_file() and not _is_mod_file(file_path, path):
                 relative_path = file_path.relative_to(path)
                 new_file_path = destination_folder / relative_path
                 new_file_dir = new_file_path.parent
@@ -110,7 +115,7 @@ def remove_debug_files(path: Path, suffix: str = "_DEBUG", print_logs: bool = Tr
 
     for pattern in file_search_patterns:
         for file_path in path.rglob(pattern):
-            if file_path.is_file():
+            if file_path.is_file() and not _is_mod_file(file_path, path):
                 try:
                     file_path.unlink()
                     if print_logs:
@@ -120,110 +125,47 @@ def remove_debug_files(path: Path, suffix: str = "_DEBUG", print_logs: bool = Tr
 
 ################ Mod files actions ##############
 
-def move_mods_files_outside(path: Path, suffix: str = "_MODS", print_logs: bool = True) -> None:
-    r"""
-    This function moves mod files (pakchunk101-999) outside the build folder
-    Automatically detects all mod files with pakchunk pattern from 101 to 999
-    Example: 
-    Path = "F:\MMVS_GameBuilds\DebugGame\Windows"
-    "pakchunk101-Windows.pak" is a mod file
-    "pakchunk101-Windows.pak" is found in "F:\MMVS_GameBuilds\DebugGame\Windows\MacroMicroVrService\Content\Paks"
-    The file is moved to path + "_MODS" and keeps the same subfolder structure
-    So "F:\MMVS_GameBuilds\DebugGame\Windows_MODS\MacroMicroVrService\Content\Paks"
-    """
-    import re
-    
-    # Pattern to detect mod files pakchunk101-999
-    mod_pattern = re.compile(r'^pakchunk([1-9]\d{2})-.*\.(pak|sig)$')
-
-    # Add folder at the end of path
+def move_mods_files_outside(
+    path: Path,
+    suffix: str = "_MODS",
+    print_logs: bool = True,
+    excluded_mods: Optional[Collection[str]] = None,
+) -> None:
+    """Move files under Paks/Mods, except those in excluded mod folders."""
     destination_folder: Path = path.with_name(path.name + suffix)
+    excluded_names = {name.casefold() for name in excluded_mods or ()}
     for file_path in path.rglob('*'):
-        if file_path.is_file():
-            # Check if the file matches the mod pattern
-            match = mod_pattern.match(file_path.name)
-            if match:
-                chunk_number = int(match.group(1))
-                # Check that it is within the range 101-999
-                if 101 <= chunk_number <= 999:
-                    relative_path = file_path.relative_to(path)
-                    new_file_path = destination_folder / relative_path
-                    new_file_dir = new_file_path.parent
-                    new_file_dir.mkdir(parents=True, exist_ok=True)
-                    try:
-                        file_path.rename(new_file_path)
-                        if print_logs:
-                            print(f"Mod file moved : {file_path} to {new_file_path}")
-                    except Exception as e:
-                        print(bpl.color_set.red(f"Failed to move {file_path} to {new_file_path}: {e}"))
-            elif file_path.name.startswith("pakchunk") and print_logs:  # Debug for other pakchunk files
-                print(f"Found pakchunk file but not a mod (101-999): {file_path.name}")
+        if file_path.is_file() and _is_mod_file(file_path, path):
+            parts = tuple(part.casefold() for part in file_path.relative_to(path).parent.parts)
+            if any(
+                first == "paks" and second == "mods" and mod in excluded_names
+                for first, second, mod in zip(parts, parts[1:], parts[2:])
+            ):
+                continue
+            new_file_path = destination_folder / file_path.relative_to(path)
+            new_file_path.parent.mkdir(parents=True, exist_ok=True)
+            file_path.rename(new_file_path)
+            if print_logs:
+                print(f"Mod file moved : {file_path} to {new_file_path}")
 
 def copy_mods_files_outside(path: Path, suffix: str = "_MODS", print_logs: bool = True) -> None:
-    r"""
-    This function copies mod files (pakchunk101-999) outside the build folder
-    Automatically detects all mod files with pakchunk pattern from 101 to 999
-    Example: 
-    Path = "F:\MMVS_GameBuilds\DebugGame\Windows"
-    "pakchunk101-Windows.pak" is a mod file
-    "pakchunk101-Windows.pak" is found in "F:\MMVS_GameBuilds\DebugGame\Windows\MacroMicroVrService\Content\Paks"
-    The file is copied to path + "_MODS" and keeps the same subfolder structure
-    So "F:\MMVS_GameBuilds\DebugGame\Windows_MODS\MacroMicroVrService\Content\Paks"
-    """
-    import re
-    
-    # Pattern to detect mod files pakchunk101-999
-    mod_pattern = re.compile(r'^pakchunk([1-9]\d{2})-.*\.(pak|sig)$')
-
-    # Add folder at the end of path
+    """Copy all files under Paks/Mods outside the build, preserving their paths."""
     destination_folder: Path = path.with_name(path.name + suffix)
     for file_path in path.rglob('*'):
-        if file_path.is_file():
-            # Check if the file matches the mod pattern
-            match = mod_pattern.match(file_path.name)
-            if match:
-                chunk_number = int(match.group(1))
-                # Check that it is within the range 101-999
-                if 101 <= chunk_number <= 999:
-                    relative_path = file_path.relative_to(path)
-                    new_file_path = destination_folder / relative_path
-                    new_file_dir = new_file_path.parent
-                    new_file_dir.mkdir(parents=True, exist_ok=True)
-                    try:
-                        shutil.copy2(file_path, new_file_path)
-                        if print_logs:
-                            print(f"Mod file copied : {file_path} to {new_file_path}")
-                    except Exception as e:
-                        print(bpl.color_set.red(f"Failed to copy {file_path} to {new_file_path}: {e}"))
-            elif file_path.name.startswith("pakchunk") and print_logs:  # Debug for other pakchunk files
-                print(f"Found pakchunk file but not a mod (101-999): {file_path.name}")
+        if file_path.is_file() and _is_mod_file(file_path, path):
+            new_file_path = destination_folder / file_path.relative_to(path)
+            new_file_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file_path, new_file_path)
+            if print_logs:
+                print(f"Mod file copied : {file_path} to {new_file_path}")
 
 def remove_mods_files(path: Path, suffix: str = "_MODS", print_logs: bool = True) -> None:
-    r"""
-    This function removes mod files (pakchunk101-999) from the build folder
-    Automatically detects all mod files with pakchunk pattern from 101 to 999
-    """
-    import re
-    
-    # Pattern to detect mod files pakchunk101-999
-    mod_pattern = re.compile(r'^pakchunk([1-9]\d{2})-.*\.(pak|sig)$')
-
+    """Remove all files under Paks/Mods from the build."""
     for file_path in path.rglob('*'):
-        if file_path.is_file():
-            # Check if the file matches the mod pattern
-            match = mod_pattern.match(file_path.name)
-            if match:
-                chunk_number = int(match.group(1))
-                # Check that it is within the range 101-999
-                if 101 <= chunk_number <= 999:
-                    try:
-                        file_path.unlink()
-                        if print_logs:
-                            print(f"Mod file removed : {file_path}")
-                    except Exception as e:
-                        print(bpl.color_set.red(f"Failed to remove {file_path}: {e}"))
-            elif file_path.name.startswith("pakchunk") and print_logs:  # Debug for other pakchunk files
-                print(f"Found pakchunk file but not a mod (101-999): {file_path.name}")
+        if file_path.is_file() and _is_mod_file(file_path, path):
+            file_path.unlink()
+            if print_logs:
+                print(f"Mod file removed : {file_path}")
 
 ################ Zip files actions ##############
 

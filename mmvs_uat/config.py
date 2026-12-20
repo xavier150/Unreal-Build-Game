@@ -71,6 +71,13 @@ project_name: str = "MMVS"
 zip_file_format: str = "{project_name} - {app_version} - {platform}.zip"
 
 mod_folder_suffix: str = "_MODS"
+excluded_mods: List[str] = [
+    "macro_cobble_char_replacement",
+    "macro_talas_cine_char_replacement",
+    "micro_talas_char_replacement",
+    "game_master_invisible",
+    "game_master_fx",
+]
 debug_folder_suffix: str = "_DEBUG"
 uat_logs_folder_name: str = "UAT_LOGS"
 
