@@ -112,7 +112,7 @@ class RawPostBuildAction(BuildTaskBase):
         success = True
         try:
             if target_builder.should_archive:
-                if self.rename_executable:
+                if config.enable_legacy_executable_rename and self.rename_executable:
                     with self.log_step("POST BUILD: RENAME EXECUTABLE"):
                         self.apply_rename_executable(target_builder, is_server)
 

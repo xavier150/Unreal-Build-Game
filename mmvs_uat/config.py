@@ -22,7 +22,9 @@ editor_target_name: str = "TagEditor"
 game_target_name: str = "TagGame"
 server_target_name: str = "TagServer"
 
-# Executable names (without extension) applied by the post build "rename executable" step.
+# Legacy post-build renaming is deprecated; executable naming is handled by Unreal Build/Automation.
+enable_legacy_executable_rename: bool = False
+# Expected executable names (without extension), also used by the legacy renaming step.
 renamed_game_executable_name: str = "MacroMicroVrService"
 renamed_server_executable_name: str = "MMVS_Server"
 

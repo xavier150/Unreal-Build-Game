@@ -14,6 +14,8 @@ When the project has a `Plugins` directory, the commands also pass `-ScriptDir="
 
 The commands intentionally omit `-nocompileeditor`. This allows UAT to compile editor targets when needed; skipping that compilation can leave outdated editor DLLs in place and cause problems for assets that depend on the editor build.
 
+Executable renaming is handled by the project's Unreal Build/Automation scripts. The builder's legacy post-build renaming is deprecated and disabled by default, even when a build task requests it. It can temporarily be restored with `enable_legacy_executable_rename` in `mmvs_uat/config.py`. The launch step still expects the configured `renamed_game_executable_name`, so Unreal automation must produce that name for launching to work.
+
 ![MMVS UAT build configuration menu](https://github.com/xavier150/Unreal-Build-Game/wiki/images/mmvs-uat-menu.png)
 
 
