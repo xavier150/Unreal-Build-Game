@@ -125,28 +125,39 @@ def remove_debug_files(path: Path, suffix: str = "_DEBUG", print_logs: bool = Tr
 
 ################ Mod files actions ##############
 
+def _move_mod_path(source: Path, destination: Path, print_logs: bool) -> None:
+    if source.is_dir() and not source.is_symlink() and destination.is_dir() and not destination.is_symlink():
+        for child in source.iterdir():
+            _move_mod_path(child, destination / child.name, print_logs)
+        source.rmdir()
+    else:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(destination)
+        if print_logs:
+            print(f"Mod moved : {source} to {destination}")
+
 def move_mods_files_outside(
     path: Path,
     suffix: str = "_MODS",
     print_logs: bool = True,
     excluded_mods: Optional[Collection[str]] = None,
 ) -> None:
-    """Move files under Paks/Mods, except those in excluded mod folders."""
+    """Move entries under Paks/Mods, except excluded mod folders."""
     destination_folder: Path = path.with_name(path.name + suffix)
     excluded_names = {name.casefold() for name in excluded_mods or ()}
-    for file_path in path.rglob('*'):
-        if file_path.is_file() and _is_mod_file(file_path, path):
-            parts = tuple(part.casefold() for part in file_path.relative_to(path).parent.parts)
-            if any(
-                first == "paks" and second == "mods" and mod in excluded_names
-                for first, second, mod in zip(parts, parts[1:], parts[2:])
-            ):
+    mod_directories = [
+        directory for directory in path.rglob('*')
+        if directory.is_dir() and directory.name.casefold() == "mods"
+        and directory.parent.name.casefold() == "paks"
+        and not _is_mod_file(directory, path)
+    ]
+    for mod_directory in mod_directories:
+        if not mod_directory.is_dir():
+            continue
+        for entry in mod_directory.iterdir():
+            if entry.is_dir() and entry.name.casefold() in excluded_names:
                 continue
-            new_file_path = destination_folder / file_path.relative_to(path)
-            new_file_path.parent.mkdir(parents=True, exist_ok=True)
-            file_path.rename(new_file_path)
-            if print_logs:
-                print(f"Mod file moved : {file_path} to {new_file_path}")
+            _move_mod_path(entry, destination_folder / entry.relative_to(path), print_logs)
 
 def copy_mods_files_outside(path: Path, suffix: str = "_MODS", print_logs: bool = True) -> None:
     """Copy all files under Paks/Mods outside the build, preserving their paths."""
