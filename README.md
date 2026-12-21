@@ -6,6 +6,8 @@ After the builds finish, choose **Restart All**, **Restart Failed Tasks**, or **
 
 When a post-build mod action is configured, it operates on all files under `Paks\Mods`, regardless of their names or extensions. Copied or moved files retain their paths under the corresponding `_MODS` build folder. Moving mods also moves their folders, including empty subfolders, and merges them with existing destination folders. Mod folder names listed in `excluded_mods` in `mmvs_uat/config.py` remain in the build when mods are moved; this list does not affect copy or remove actions. Debug-file actions leave mod files untouched, and mod ZIPs include all extracted files.
 
+Moving debug files removes source directories that become empty, while leaving other directories and files intact.
+
 > **Note:** The build settings and project paths are currently hardcoded and configured for development of the [MMVS video game](https://github.com/xavier150/MMVS). A command-line interface using a JSON configuration file is planned for a future update.
 
 ## UAT Commands

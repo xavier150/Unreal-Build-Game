@@ -71,6 +71,7 @@ def move_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: boo
 
     # Add folder at the end of path
     destination_folder: Path = path.with_name(path.name + suffix)
+    source_directories = set()
     for pattern in file_search_patterns:
         for file_path in path.rglob(pattern):
             if file_path.is_file() and not _is_mod_file(file_path, path):
@@ -80,10 +81,20 @@ def move_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: boo
                 new_file_dir.mkdir(parents=True, exist_ok=True)
                 try:
                     file_path.rename(new_file_path)
+                    for directory in file_path.parents:
+                        if directory == path:
+                            break
+                        source_directories.add(directory)
                     if print_logs:
                         print(f"File moved : {file_path} to {new_file_path}")
                 except Exception as e:
                     print(bpl.color_set.red(f"Failed to move {file_path} to {new_file_path}: {e}"))
+
+    for directory in sorted(source_directories, key=lambda item: len(item.parts), reverse=True):
+        if not any(directory.iterdir()):
+            directory.rmdir()
+            if print_logs:
+                print(f"Empty directory removed : {directory}")
 
 def copy_debug_files_outside(path: Path, suffix: str = "_DEBUG", print_logs: bool = True) -> None:
     """
